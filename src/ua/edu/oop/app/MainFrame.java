@@ -1,21 +1,30 @@
 package ua.edu.oop.app;
 
+import ua.edu.oop.library.DialogEventListener;
+import ua.edu.oop.library.DialogLimitExceededException;
+import ua.edu.oop.library.DialogManager;
+import ua.edu.oop.library.MyDialog;
+
 import javax.swing.*;
 import java.awt.*;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-public class MainFrame extends JFrame {
+public class MainFrame extends JFrame implements DialogEventListener {
     private final JTextArea logArea;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private final DialogManager dialogManager;
 
     public MainFrame() {
         super("Немодальні діалогові вікна");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(700, 450);
-        setLocationRelativeTo(null); //Центруємо на екрані
+        setSize(750, 480);
+        setLocationRelativeTo(null);
 
-        //Ініціалізація текстового поля для журналу подій
+        //Ініціалізуємо менеджер немодальних вікон з нашої бібліотеки
+        dialogManager = new DialogManager();
+        dialogManager.addGlobalListener(this);
+
         logArea = new JTextArea();
         logArea.setEditable(false);
         logArea.setFont(new Font("Consolas", Font.PLAIN, 14));
@@ -24,10 +33,9 @@ public class MainFrame extends JFrame {
         JScrollPane scrollPane = new JScrollPane(logArea);
         add(scrollPane, BorderLayout.CENTER);
 
-        //Створення головного меню
         initMenuBar();
 
-        appendLog("Програму запущено. Оберіть потрібне вікно в меню \"Вікно\".");
+        appendLog("Програму запущено. Максимум одночасних вікон: " + DialogManager.MAX_DIALOGS);
     }
 
     private void initMenuBar() {
@@ -35,23 +43,32 @@ public class MainFrame extends JFrame {
         JMenu windowMenu = new JMenu("Вікно");
 
         JMenuItem converterItem = new JMenuItem("Конвертер систем числення");
-        converterItem.addActionListener(e ->
-                appendLog("[Заглушка] Запит на створення: Конвертер систем числення"));
+        converterItem.addActionListener(e -> openConverterDialog());
 
         JMenuItem geometryItem = new JMenuItem("Геометричний калькулятор");
         geometryItem.addActionListener(e ->
-                appendLog("[Заглушка] Запит на створення: Геометричний калькулятор"));
+                appendLog("[В розробці] Геометричний калькулятор"));
 
         JMenuItem notesItem = new JMenuItem("Швидкі нотатки");
         notesItem.addActionListener(e ->
-                appendLog("[Заглушка] Запит на створення: Швидкі нотатки"));
+                appendLog("[В розробці] Швидкі нотатки"));
 
         JMenuItem closeAllItem = new JMenuItem("Закрити всі вікна");
-        closeAllItem.addActionListener(e ->
-                appendLog("[Заглушка] Запит на закриття всіх відкритих діалогів"));
+        closeAllItem.addActionListener(e -> {
+            int count = dialogManager.getActiveCount();
+            if (count == 0) {
+                appendLog("Немає відкритих діалогових вікон.");
+            } else {
+                dialogManager.closeAll();
+                appendLog("Усі діалогові вікна (" + count + " шт.) закрито.");
+            }
+        });
 
         JMenuItem exitItem = new JMenuItem("Вихід");
-        exitItem.addActionListener(e -> System.exit(0));
+        exitItem.addActionListener(e -> {
+            dialogManager.closeAll();
+            System.exit(0);
+        });
 
         windowMenu.add(converterItem);
         windowMenu.add(geometryItem);
@@ -65,13 +82,40 @@ public class MainFrame extends JFrame {
         setJMenuBar(menuBar);
     }
 
-    /**
-     * Додає рядок із часовою міткою до журналу головного вікна
-     */
+    private void openConverterDialog() {
+        int id = dialogManager.allocateNextId();
+        MyDialog dialog = new ConverterDialog(this, id);
+        openManagedDialog(dialog);
+    }
+
+    private void openManagedDialog(MyDialog dialog) {
+        try {
+            dialogManager.registerAndShow(dialog);
+        } catch (DialogLimitExceededException ex) {
+            appendLog("[ПОМИЛКА ЛІМІТУ] " + ex.getMessage());
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Обмеження бібліотеки",
+                    JOptionPane.WARNING_MESSAGE
+            );
+        }
+    }
+
     public void appendLog(String message) {
         String time = LocalTime.now().format(timeFormatter);
         logArea.append("[" + time + "] " + message + "\n");
-        //Автопрокрутка до останнього рядка
         logArea.setCaretPosition(logArea.getDocument().getLength());
+    }
+
+    @Override
+    public void onDialogAction(MyDialog source, String message) {
+        appendLog("[Вікно #" + source.getDialogId() + "] " + message);
+    }
+
+    @Override
+    public void onDialogClosed(MyDialog source) {
+        appendLog("[Вікно #" + source.getDialogId() + "] Закрито (залишилось активних: "
+                + dialogManager.getActiveCount() + "/" + DialogManager.MAX_DIALOGS + ")");
     }
 }
