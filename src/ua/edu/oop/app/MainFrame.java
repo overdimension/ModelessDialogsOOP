@@ -16,7 +16,7 @@ public class MainFrame extends JFrame implements DialogEventListener {
     private final DialogManager dialogManager;
 
     public MainFrame() {
-        super("Немодальні діалогові вікна");
+        super("Курсова робота ООП — Немодальні діалогові вікна (Java)");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(750, 480);
         setLocationRelativeTo(null);
@@ -46,12 +46,10 @@ public class MainFrame extends JFrame implements DialogEventListener {
         converterItem.addActionListener(e -> openConverterDialog());
 
         JMenuItem geometryItem = new JMenuItem("Геометричний калькулятор");
-        geometryItem.addActionListener(e ->
-                appendLog("[В розробці] Геометричний калькулятор"));
+        geometryItem.addActionListener(e -> openGeometryDialog());
 
         JMenuItem notesItem = new JMenuItem("Швидкі нотатки");
-        notesItem.addActionListener(e ->
-                appendLog("[В розробці] Швидкі нотатки"));
+        notesItem.addActionListener(e -> openNotesDialog());
 
         JMenuItem closeAllItem = new JMenuItem("Закрити всі вікна");
         closeAllItem.addActionListener(e -> {
@@ -84,8 +82,17 @@ public class MainFrame extends JFrame implements DialogEventListener {
 
     private void openConverterDialog() {
         int id = dialogManager.allocateNextId();
-        MyDialog dialog = new ConverterDialog(this, id);
-        openManagedDialog(dialog);
+        openManagedDialog(new ConverterDialog(this, id));
+    }
+
+    private void openGeometryDialog() {
+        int id = dialogManager.allocateNextId();
+        openManagedDialog(new GeometryDialog(this, id));
+    }
+
+    private void openNotesDialog() {
+        int id = dialogManager.allocateNextId();
+        openManagedDialog(new NotesDialog(this, id));
     }
 
     private void openManagedDialog(MyDialog dialog) {
